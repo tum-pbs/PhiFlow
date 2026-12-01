@@ -1,3 +1,4 @@
+import math as pymath
 from typing import Callable
 from unittest import TestCase
 
@@ -8,7 +9,7 @@ from phi.field import StaggeredGrid, CenteredGrid, divergence, Noise
 from phiml.math import batch
 from phiml.backend import Backend
 from phiml.math.extrapolation import BOUNDARY, ZERO, PERIODIC, combine_sides
-from phi.physics import fluid
+from phi.physics import advect, diffuse, fluid
 
 
 BACKENDS = phi.detect_backends()
@@ -71,3 +72,32 @@ class FluidTest(TestCase):
                     assert math.isfinite(grad.values).all
                     grads.append(grad)
         math.assert_close(*grads, abs_tolerance=1e-4)
+
+    def test_incompressible_rk4_temporal_order(self):
+        n, length, nu, t_end = 4, 2 * pymath.pi, 0.5, 1.0
+        dy = length / n
+        lam = (2.0 - 2.0 * pymath.cos(dy)) / (dy ** 2)
+        def pde(v):
+            return advect.finite_difference(v, v, order=2) + diffuse.finite_difference(v, nu, order=2)
+        # --- Verify 4th-order temporal convergence in float64 ---
+        with math.precision(64):
+            domain = dict(x=n, y=n, extrapolation=PERIODIC, bounds=Box['x,y', 0:length, 0:length])
+            v0 = StaggeredGrid(
+                lambda x: math.stack([math.sin(x.vector['y']), 0 * x.vector['y']], math.channel(vector='x,y')),
+                **domain,
+            )
+            p0 = CenteredGrid(0, **domain)
+            exact_u = v0.vector['x'].values * pymath.exp(-nu * lam * t_end)
+            errors = []
+            for steps in (2, 4, 8):
+                v, p = v0, p0
+                dt = t_end / steps
+                for _ in range(steps):
+                    v, p = fluid.incompressible_rk4(
+                        pde, v, p, dt, pressure_order=2, pressure_solve=math.Solve('CG', 1e-12, 1e-12)
+                    )
+                errors.append(float(math.max(math.abs(v.vector['x'].values - exact_u))))
+            orders = [pymath.log2(errors[i] / errors[i + 1]) for i in range(len(errors) - 1)]
+            for order in orders:
+                self.assertGreater(order, 3.95)
+            self.assertLess(errors[-1], 2e-8)

@@ -322,7 +322,7 @@ def incompressible_rk4(pde: Callable, velocity: Field, pressure: Field, dt, pres
     p3 = p2 + delta_p / dt
     # PDE at corrected half-point
     rhs3 = pde(v3, **pde_aux_kwargs) - p3.gradient(at=v1.sampled_at, order=pressure_order)
-    v4_old = velocity + dt * rhs2
+    v4_old = velocity + dt * rhs3
     v4, delta_p = make_incompressible(v4_old, solve=pressure_solve, order=pressure_order)
     p4 = p3 + delta_p / dt
     # PDE at RK4 point
