@@ -423,11 +423,11 @@ def perform_finite_difference_operation(field: Tensor, dim: str, differentiation
                             differencing_order=differentiation_order)
 
     if implicit:
-        implicit.x0 = result
+        implicit = math.copy_with(implicit, x0=result)
         result = solve_linear(apply_stencils, result, solve=implicit, field_extrapolation=ext,
                               gradient_extrapolation=output_ext,
                               field_dx=dx, base_koeff=base_rhs_values, base_shifts=base_rhs_shifts,
-                              type=CenteredGrid, dim=dim,
+                              at='center', dim=dim,
                               masks=(ext_valid_masks, output_valid_mask, one_sided_mask),
                               stencil_tensors=impl_one_sided_stencil_tensor, differencing_order=0)
 
@@ -435,7 +435,7 @@ def perform_finite_difference_operation(field: Tensor, dim: str, differentiation
 
 
 @jit_compile_linear(auxiliary_args="field_extrapolation, gradient_extrapolation, field_dx, base_koeff, base_shifts, "
-                                   "type, dim, masks, stencil_tensors, differencing_order")
+                                   "at, dim, masks, stencil_tensors, differencing_order")
 def apply_stencils(field, field_extrapolation, gradient_extrapolation, field_dx, base_koeff, base_shifts, at, dim,
                    masks=None, stencil_tensors=None, differencing_order=1):
     from itertools import product

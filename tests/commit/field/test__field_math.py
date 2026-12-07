@@ -233,6 +233,49 @@ class TestFieldMath(TestCase):
         mask = field.mask(CenteredGrid(0, x=4, y=3))
         self.assertEqual(2, mask.spatial_rank)
 
+    def test_implicit_order6_laplace_and_gradient(self):
+        with math.precision(64):
+            solve = math.Solve('scipy-direct')
+            cases = [
+                (
+                    extrapolation.PERIODIC,
+                    lambda p: math.sin(2 * math.PI * p.vector['x']) * math.cos(2 * math.PI * p.vector['y']),
+                    lambda p: math.vec(
+                        x=2 * math.PI * math.cos(2 * math.PI * p.vector['x']) * math.cos(2 * math.PI * p.vector['y']),
+                        y=-2 * math.PI * math.sin(2 * math.PI * p.vector['x']) * math.sin(2 * math.PI * p.vector['y']),
+                    ),
+                    lambda p: -2 * (2 * math.PI) ** 2 * math.sin(2 * math.PI * p.vector['x']) * math.cos(2 * math.PI * p.vector['y']),
+                ),
+                (
+                    extrapolation.ZERO,
+                    lambda p: math.sin(math.PI * p.vector['x']) * math.sin(math.PI * p.vector['y']),
+                    lambda p: math.vec(
+                        x=math.PI * math.cos(math.PI * p.vector['x']) * math.sin(math.PI * p.vector['y']),
+                        y=math.PI * math.sin(math.PI * p.vector['x']) * math.cos(math.PI * p.vector['y']),
+                    ),
+                    lambda p: -2 * (math.PI) ** 2 * math.sin(math.PI * p.vector['x']) * math.sin(math.PI * p.vector['y']),
+                ),
+                (
+                    extrapolation.ZERO_GRADIENT,
+                    lambda p: math.cos(math.PI * p.vector['x']) * math.cos(math.PI * p.vector['y']),
+                    lambda p: math.vec(
+                        x=-math.PI * math.sin(math.PI * p.vector['x']) * math.cos(math.PI * p.vector['y']),
+                        y=-math.PI * math.cos(math.PI * p.vector['x']) * math.sin(math.PI * p.vector['y']),
+                    ),
+                    lambda p: -2 * (math.PI) ** 2 * math.cos(math.PI * p.vector['x']) * math.cos(math.PI * p.vector['y']),
+                ),
+            ]
+            for bc, fn, grad_fn, lap_fn in cases:
+                u = CenteredGrid(fn, bc, x=32, y=32, bounds=Box(x=1, y=1))
+                lap = field.laplace(u, order=6, implicit=solve)
+                lap_exact = CenteredGrid(lap_fn, bc, x=32, y=32, bounds=Box(x=1, y=1))
+                math.assert_close(lap.values, lap_exact.values, abs_tolerance=1e-5)
+
+                grad = field.spatial_gradient(u, order=6, implicit=solve)
+                grad_exact = CenteredGrid(grad_fn, bc, x=32, y=32, bounds=Box(x=1, y=1))
+                math.assert_close(grad.values, grad_exact.values, abs_tolerance=1e-5)
+            self.assertIsNone(solve.x0)
+
     # def test_implicit_laplace_solve(self):
     #     grid = CenteredGrid(Noise(), x=5, y=5)
     #     axes_names = grid.shape.only(spatial).names
