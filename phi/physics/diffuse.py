@@ -163,7 +163,7 @@ def fourier(field: Field,
     assert isinstance(field, Grid), "Cannot diffuse field of type '%s'" % type(field)
     assert field.extrapolation == math.extrapolation.PERIODIC, "Fourier diffusion can only be applied to periodic fields."
     amount = diffusivity * dt
-    k = math.fftfreq(field.resolution)
+    k = math.fftfreq(field.resolution, field.dx)
     k2 = math.vec_squared(k)
     fft_laplace = -(2 * math.PI) ** 2 * k2
     diffuse_kernel = math.exp(fft_laplace * amount)

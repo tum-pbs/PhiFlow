@@ -2,6 +2,7 @@ from unittest import TestCase
 
 from phi import math, field
 from phi.field import CenteredGrid, Noise, StaggeredGrid
+from phi.geom import Box
 from phiml.math import extrapolation, NotConverged, batch, spatial, wrap, vec
 from phi.physics import diffuse
 
@@ -78,6 +79,40 @@ class TestDiffusion(TestCase):
         diffusivity = CenteredGrid(1, x=4, y=4) * (1, 2)
         result = diffuse.explicit(grid, diffusivity, 1).values
         math.assert_close(wrap([[0, 1, 0], [2, -5, 2], [0, 1, 0]], spatial('x,y')), result)
+
+    def test_fourier_grid_spacing(self):
+        with math.precision(64):
+            alpha = 0.01
+            for length in (64.0, 1.0, 2 * math.PI):
+                k = 2 * math.PI / length
+                u0 = CenteredGrid(lambda p: math.sin(k * p.vector['x']), extrapolation.PERIODIC, x=64, bounds=Box(x=length))
+                dt = 0.5 / (alpha * k ** 2)
+                result = diffuse.fourier(u0, alpha, dt)
+                math.assert_close(result.values, u0.values * math.exp(-0.5), abs_tolerance=1e-12)
+
+            lx, ly = 1.0, 4.0
+            kx, ky = 2 * math.PI / lx, 2 * math.PI / ly
+            dt = 0.5 / (alpha * (kx ** 2 + ky ** 2))
+            u2 = CenteredGrid(
+                lambda p: math.sin(kx * p.vector['x']) * math.cos(ky * p.vector['y']),
+                extrapolation.PERIODIC,
+                x=32,
+                y=32,
+                bounds=Box(x=lx, y=ly),
+            )
+            math.assert_close(diffuse.fourier(u2, alpha, dt).values, u2.values * math.exp(-0.5), abs_tolerance=1e-12)
+
+            s2 = StaggeredGrid(
+                lambda p: vec(
+                    x=math.sin(kx * p.vector['x']) * math.cos(ky * p.vector['y']),
+                    y=math.cos(kx * p.vector['x']) * math.sin(ky * p.vector['y']),
+                ),
+                extrapolation.PERIODIC,
+                x=32,
+                y=32,
+                bounds=Box(x=lx, y=ly),
+            )
+            math.assert_close(diffuse.fourier(s2, alpha, dt).values, s2.values * math.exp(-0.5), abs_tolerance=1e-12)
 
 
 
