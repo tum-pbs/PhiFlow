@@ -26,6 +26,18 @@ class TestGeom(TestCase):
         distance = math.wrap([corner_distance, 0, corner_distance, corner_distance, 0], math.instance('points'))
         math.assert_close(cylinder.approximate_signed_distance(loc), distance)
 
+    def test_cylinder_sample_uniform(self):
+        for axis in ['x', 'z', vec(x=1, y=1, z=0)]:
+            cylinder = geom.cylinder(vec(x=1, y=2, z=5), radius=.5, depth=4, axis=axis)
+            points = cylinder.sample_uniform(instance(points=200))
+            self.assertEqual(instance(points=200) & channel(vector='x,y,z'), points.shape)
+            math.assert_close(True, cylinder.lies_inside(points))
+        # --- samples cover the full depth around the center ---
+        cylinder = geom.cylinder(vec(x=1, y=2, z=5), radius=.5, depth=4, axis='z')
+        z = cylinder.sample_uniform(instance(points=200))['z']
+        self.assertLess(z.min, 4)
+        self.assertGreater(z.max, 6)
+
     def test_infinite_cylinder_slicing(self):
         cylinder = geom.infinite_cylinder(x=.5, y=.5, radius=.5, inf_dim=math.spatial('z'))
         xy = cylinder['x,y']

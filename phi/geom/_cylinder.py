@@ -129,10 +129,10 @@ class Cylinder(Geometry):
         return sgn_dist, delta, normal, None, idx
 
     def sample_uniform(self, *shape: math.Shape):
-        r = Sphere(self._center[self.radial_axes], self.radius).sample_uniform(*shape)
-        h = math.random_uniform(*shape, -.5*self.depth, .5*self.depth)
+        r = Sphere(math.zeros_like(self._center[self.radial_axes]), self.radius).sample_uniform(*shape)
+        h = math.random_uniform(self.shape.non_singleton.without('vector'), *shape, low=-.5*self.depth, high=.5*self.depth)
         rh = ncat([r, h], self._center.shape['vector'])
-        return rotate(rh, self._rot_or_none)
+        return rotate(rh, self._rot_or_none) + self._center
 
     def bounding_radius(self):
         return length(vec(rad=self.radius, dep=.5*self.depth), 'vector')
